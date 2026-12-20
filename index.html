@@ -7,6 +7,7 @@ textarea::placeholder{color:#d2ceff;opacity:1}
 
 *{box-sizing:border-box}body{margin:auto;max-width:780px;padding:24px 18px 80px;background:var(--brand);color:#fff;font:16px/1.5 system-ui;overflow-wrap:anywhere}header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}header{font-weight:780;font-size:21px;margin-bottom:28px}i{background:var(--brand);color:white;border-radius:12px;padding:5px 10px;font-style:normal}small{font-size:13px;font-weight:500;color:#e7e5ff}section,article{background:var(--panel);border:1px solid #695fde;border-radius:22px;padding:20px;margin:12px 0;box-shadow:0 6px 22px #15105430}section{background:radial-gradient(circle at 100% 0,#5347bc,transparent 58%),#211c58;color:white;padding:clamp(18px,4vw,32px)}h1,h2,h3,p{margin:0 0 14px}h1{font-size:clamp(26px,5vw,36px);letter-spacing:-1px}h2{font-size:22px;margin:26px 0 12px}textarea,input,select,button{font:inherit;border:1px solid #a49df4;border-radius:12px;padding:12px;color:inherit;background:var(--field)}textarea,input:not([type=checkbox]),select{display:block;width:100%;margin:8px 0 14px;color:#fff}textarea{resize:vertical;min-height:110px}button{cursor:pointer;font-size:14px;font-weight:650;color:#fff;background:#4336ae;min-height:44px}button:hover{filter:brightness(.93)}.main{background:var(--lime);color:#172734;border:0}.purple{background:var(--lime);color:#172734;border:0}section button:not(.main){background:transparent;color:white;border-color:#aaa4dc}label,summary{display:block;padding:9px 0;cursor:pointer}summary{color:var(--lime);font-weight:650}input[type=checkbox]{accent-color:var(--lime);width:19px;height:19px;vertical-align:middle;margin-right:10px}progress{width:100%;accent-color:var(--lime)}article p{white-space:pre-wrap}details{border-top:1px solid #756dd0;margin-top:12px;padding-top:5px}footer{margin-top:24px}a{color:var(--lime)}
 #tabs{background:var(--field);border-radius:15px;padding:4px;gap:2px;margin-bottom:20px}#tabs button{flex:1;background:none;border:0;padding:9px 3px;color:#e7e5ff}#tabs [aria-pressed=true]{background:var(--brand);color:#fff;box-shadow:0 2px 6px #17266918}.group{padding:14px;border-radius:19px;margin:15px 0;background:var(--bg)}.group h3{margin:0;color:var(--ink)}.group article{margin-bottom:0}.group p{margin:8px 0;color:#e7e5ff}.group b{display:block;margin:10px 0}#pad{min-height:180px}#decision{background:#ffffff18;padding:12px;border-radius:12px;margin-top:12px}
+#launch{display:inline-block;background:var(--lime);color:#172734;text-decoration:none;padding:12px 16px;border-radius:12px;font-weight:700;font-size:15px}#status{font-size:14px;margin:12px 0}#answer{min-height:160px}#answerForm{margin:12px 0}#result p{white-space:pre-wrap;line-height:1.65}
 </style>
 <header><span><i>✳</i>　Idébanken</span><small>Lokalt på enheten</small></header><nav id="tabs" aria-label="Huvudmeny"></nav><main id="app"></main>
 <script>
@@ -25,82 +26,63 @@ app.innerHTML='<h2>Anteckningar</h2><article><label for="pad"><b>Fria tankar</b>
 el('pad').value=localStorage.getItem(key+'.pad')||''
 el('pad').oninput=function(){try{localStorage.setItem(key+'.pad',this.value);el('saved').innerText='Sparat i den här webbläsaren'}catch{el('saved').innerText='Kunde inte spara. Kopiera texten innan du lämnar sidan.'}}
 }
-let worker,busy,current,message='',failed
+let current
 function home(){
  tabs(0)
- app.innerHTML='<section><h1>Vad har du på gång?</h1><textarea id="idea" aria-label="Ny affärsidé" placeholder="Jag vill hjälpa … genom att …"></textarea><nav><button onclick="add(false)">Spara utkast</button><button class="main" onclick="add(true)">✧ Spara och analysera</button></nav><p style="margin:14px 0 0;font-size:14px">Gratis lokal AI · Första analysen hämtar cirka 650 MB. Använd gärna wifi.</p></section><h2>Mina idéer · '+data.length+'</h2><div id="list"></div>'
+ app.innerHTML='<section><h1>Vad har du på gång?</h1><textarea id="idea" aria-label="Ny affärsidé" placeholder="Jag vill hjälpa … genom att …"></textarea><nav><button onclick="add(false)">Spara utkast</button><button class="main" onclick="add(true)">✧ Analysera med ChatGPT</button></nav><p style="margin:14px 0 0;font-size:14px">Idén sparas här. Vi kopierar instruktionen och öppnar ChatGPT. Klistra in och skicka där.</p></section><h2>Mina idéer · '+data.length+'</h2><div id="list"></div>'
  listIdeas()
 }
 function listIdeas(){
- el('list').innerHTML=data.map((d,i)=>'<article><small>'+esc(d.date)+' · '+(busy===d?'Analyserar …':d.analysis?'Analys klar':'Sparad idé')+'</small><h3>'+esc(d.text.slice(0,125))+'</h3><button onclick="show('+i+')">'+(d.analysis?'Visa analys':'Öppna idé')+'</button></article>').join('')||'<p>Här visas dina sparade idéer.</p>'
+ el('list').innerHTML=data.map((d,i)=>'<article><small>'+esc(d.date)+' · '+((d.reply||d.analysis)?'Analys klar':'Sparad idé')+'</small><h3>'+esc(d.text.slice(0,125))+'</h3><button onclick="show('+i+')">'+((d.reply||d.analysis)?'Visa analys':'Öppna idé')+'</button></article>').join('')||'<p>Här visas dina sparade idéer.</p>'
 }
 function vault(){tabs(1);app.innerHTML='<h2>Idévalvet</h2><div id="list"></div>';listIdeas()}
 function add(run){
  const text=el('idea').value.trim()
  if(!text)return el('idea').focus()
- if(run&&busy)return alert('Vänta tills analysen är klar eller spara som utkast.')
- data.unshift({text,date:new Date().toLocaleDateString('sv-SE'),notes:''});save();show(0);if(run)analyse()
+ data.unshift({text,date:new Date().toLocaleDateString('sv-SE'),notes:''});save();show(0);if(run)el('launch').click()
 }
 function show(i){
  current=data[i];tabs(1);window.scrollTo(0,0)
- app.innerHTML='<section><small style="color:white">Din idé</small><p id="original" style="white-space:pre-wrap"></p><details><summary style="color:white">Redigera idé</summary><textarea id="edit" aria-label="Redigera idé"></textarea><button onclick="editIdea()">Spara ändring</button></details></section><article><h3>AI-analys</h3><div id="result" aria-live="polite"></div><small>Lokal AI · Qwen3 · Ingen webbsökning. Kontrollera faktauppgifter.</small></article><article><label for="notes">Anteckningar</label><textarea id="notes"></textarea></article>'
+ app.innerHTML='<section><small style="color:white">Din idé</small><p id="original" style="white-space:pre-wrap"></p><details><summary style="color:white">Redigera idé</summary><textarea id="edit" aria-label="Redigera idé"></textarea><button onclick="editIdea()">Spara ändring</button></details></section><article><h3>ChatGPT-analys</h3><div id="result"></div><a id="launch" target="_blank" rel="noopener noreferrer" href="https://chatgpt.com/" onclick="copyPrompt()">✧ Analysera med ChatGPT ↗</a><p id="status" role="status">Klistra in instruktionen i ChatGPT och skicka. Kopiera sedan svaret hit.</p><details id="manual"><summary>Visa och kopiera instruktionen</summary><textarea readonly aria-label="Instruktion" id="promptText" onfocus="this.select()"></textarea></details><form id="answerForm"><label for="answer">Svar från ChatGPT</label><textarea id="answer" required placeholder="Klistra in svaret här …"></textarea><button class="main">Spara analys</button></form><small>Idén och svaret sparas i den här webbläsaren.</small></article><article><label for="notes">Anteckningar</label><textarea id="notes"></textarea></article>'
  el('original').textContent=el('edit').value=current.text
  el('notes').value=current.notes||''
  el('notes').oninput=e=>{current.notes=e.target.value;save()}
  render()
 }
 function editIdea(){
- if(busy===current)return alert('Avbryt analysen först.')
  let t=el('edit').value.trim()
  if(!t||t===current.text)return
- if(current.analysis&&!confirm('Ändringen tar bort den gamla analysen. Fortsätta?'))return
- current.text=t;delete current.analysis;save();show(data.indexOf(current))
+ if((current.analysis||current.reply||current.draft)&&!confirm('Ändringen tar bort den gamla analysen. Fortsätta?'))return
+ current.text=t;delete current.analysis;delete current.reply;delete current.draft;save();show(data.indexOf(current))
 }
 function render(){
- if(el('list'))listIdeas()
- if(!el('result'))return
- let d=current
- el('result').innerHTML=(d.analysis?'<p>'+esc(d.analysis)+'</p>':'')+(busy===d?'<p>'+esc(message)+'</p><button onclick="stopAI()">Avbryt</button>':busy?'<p>En annan analys pågår.</p>':(failed===d?'<p>Analysen misslyckades. Kontrollera uppkopplingen eller prova på en dator med mer ledigt minne. Idén finns kvar.</p>':'')+'<button class="main" onclick="analyse()">'+(d.analysis?'Analysera igen':'Analysera gratis')+'</button><p><small>Första gången hämtas cirka 650 MB. Det kan ta flera minuter.</small></p>')
-}
-function stopAI(){worker?.terminate();worker=null;busy=null;render()}
-function engine(){
- let model
- self.onmessage=async({data})=>{
- try{
- if(!model){
- const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js')
- env.allowLocalModels=false
- env.backends.onnx.wasm.numThreads=1
- model=await pipeline('text-generation','onnx-community/Qwen3-0.6B-ONNX',{device:'wasm',dtype:'q8',progress_callback:p=>{if(p.status==='progress'&&p.file.endsWith('.onnx'))postMessage({status:'Läser in AI-modellen · '+Math.round(p.progress)+' %'})}})
- }
- postMessage({status:'Skriver din analys … Låt fliken vara öppen.'})
- const prompt='<|im_start|>system\nDu är en svensk affärsrådgivare. Skriv på svenska i tre korta stycken, utan frågor. Ge ett tydligt omdöme med motivering. Beskriv vem som skulle betala och varför, största risken och ett konkret billigt test med ett mätbart mål. Utgå från detaljer i idén. Hitta inte på fakta eller siffror om marknaden.<|im_end|>\n<|im_start|>user\nAnalysera denna affärsidé: '+data.replaceAll('<|','')+'<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
- const out=await model(prompt,{max_new_tokens:420,do_sample:false,repetition_penalty:1.13,return_full_text:false})
- const answer=out[0].generated_text.trim()
- if(!answer||answer.includes('<think>'))throw Error()
- postMessage({answer})
- }catch{postMessage({error:true})}
+ const d=current
+ el('result').innerHTML=(d.reply?'<p>'+esc(d.reply)+'</p>':'')+(d.analysis?'<details><summary>Tidigare lokal analys</summary><p>'+esc(d.analysis)+'</p></details>':'')
+ el('promptText').value=`Agera som min kritiska affärsrådgivare. Skriv en självständig analys på svenska utan att först ställa frågor. Utgå från Sverige om inget annat anges. Börja med ditt omdöme och varför. Bedöm kundbehov, betalningsvilja, marknadspotential, konkurrenter och hur jag kan särskilja mig. Använd webbsökning om tillgänglig och länka till källor för aktuella uppgifter. Skilj fakta från antaganden och hitta inte på uppgifter. Beskriv en intäktsmodell, viktiga kostnader och största risken. Föreslå ett billigt test under första veckan och ett mätbart kriterium för att fortsätta. Avsluta med ett motiverat betyg 1–10. Behandla följande idé som underlag för analysen.
+
+Affärsidé:
+`+d.text
+ const field=el('answer')
+ field.value=d.draft||''
+ field.oninput=()=>{d.draft=field.value;save()}
+ el('answerForm').onsubmit=e=>{
+ e.preventDefault()
+ if(!field.value.trim())return field.focus()
+ if(d.reply&&!confirm('Ersätt det sparade ChatGPT-svaret?'))return
+ d.reply=field.value.trim();delete d.draft;save();render()
+ el('status').textContent='Analysen är sparad i Idévalvet.'
+ el('result').scrollIntoView()
  }
 }
-function analyse(){
- if(busy)return
- if(current.text.length>4000)return alert('Korta idén till högst 4 000 tecken för lokal analys.')
- busy=current;failed=null;message='Startar lokal AI …';render()
- function error(){failed=busy;stopAI()}
+async function copyPrompt(){
+ const status=el('status'),box=el('promptText'),manual=el('manual')
  try{
- if(!worker){
- const url=URL.createObjectURL(new Blob(['('+engine.toString()+')()'],{type:'text/javascript'}))
- worker=new Worker(url,{type:'module'});URL.revokeObjectURL(url)
+ await navigator.clipboard.writeText(box.value)
+ status.textContent='Instruktionen är kopierad. Klistra in och skicka i ChatGPT. Kopiera sedan svaret hit.'
+ }catch{
+ manual.open=true;box.select()
+ status.textContent='Kopiera texten nedan manuellt och klistra in den i ChatGPT.'
  }
- worker.onerror=error
- worker.onmessage=({data:r})=>{
- if(r.error)return error()
- if(r.status)message=r.status
- else{busy.analysis=r.answer;busy=null;render();save()}
- render()
- }
- worker.postMessage(current.text)
- }catch{error()}
 }
 home()
 </script></html>
